@@ -1,0 +1,660 @@
+<!doctype html>
+<html lang="sk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Servisná knižka</title>
+<meta name="theme-color" content="#111110" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f6f4f1" media="(prefers-color-scheme: light)">
+<meta name="color-scheme" content="dark light">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+/* Layout: sticky app bar over one centered column; list -> form / detail views swap in #main. */
+:root{
+  --bg:#111110; --surface:#191918; --surface-2:#222120; --field:#141413; --line:#2e2c2a;
+  --fg:#f3f0ed; --muted:#a09a95; --faint:#6e6965;
+  --accent:#e9623d; --accent-fg:#ffffff; --accent-soft:rgba(233,98,61,.14);
+  --ok:#52b583; --ok-soft:rgba(82,181,131,.14);
+  --warn:#e2a63c; --warn-soft:rgba(226,166,60,.15);
+  --bad:#ef6a5f; --bad-soft:rgba(239,106,95,.15);
+  --font:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;
+  color-scheme:dark;
+}
+@media (prefers-color-scheme: light){
+  :root:not([data-theme="dark"]){
+    --bg:#f6f4f1; --surface:#ffffff; --surface-2:#efece8; --field:#ffffff; --line:#e1dcd6;
+    --fg:#1c1a19; --muted:#6a645f; --faint:#9a948e;
+    --accent:#d4502b; --accent-fg:#ffffff; --accent-soft:rgba(212,80,43,.10);
+    --ok:#23804f; --ok-soft:rgba(35,128,79,.11);
+    --warn:#946300; --warn-soft:rgba(148,99,0,.12);
+    --bad:#c4382f; --bad-soft:rgba(196,56,47,.10);
+    color-scheme:light;
+  }
+}
+:root[data-theme="light"]{
+  --bg:#f6f4f1; --surface:#ffffff; --surface-2:#efece8; --field:#ffffff; --line:#e1dcd6;
+  --fg:#1c1a19; --muted:#6a645f; --faint:#9a948e;
+  --accent:#d4502b; --accent-fg:#ffffff; --accent-soft:rgba(212,80,43,.10);
+  --ok:#23804f; --ok-soft:rgba(35,128,79,.11);
+  --warn:#946300; --warn-soft:rgba(148,99,0,.12);
+  --bad:#c4382f; --bad-soft:rgba(196,56,47,.10);
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:15px/1.5 var(--font);-webkit-font-smoothing:antialiased}
+svg{display:block;flex:none}
+.ic{width:1.15em;height:1.15em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.wrap{max-width:960px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:10}
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:9;background:var(--bg);border-bottom:1px solid var(--line)}
+.bar .wrap{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:64px}
+.brand{display:flex;align-items:center;gap:10px;min-width:0;background:none;border:0;color:var(--fg);font:700 20px/1.2 var(--font);padding:6px 0;cursor:pointer;text-align:left}
+.brand .ic{color:var(--accent);width:26px;height:26px}
+/* two columns: vehicle list on the left, content on the right; stacks on narrow screens */
+.layout{display:grid;grid-template-columns:340px minmax(0,1fr);gap:28px;align-items:start;padding-block:28px 64px}
+main{min-width:0;display:flex;flex-direction:column;gap:20px}
+.fleet{position:sticky;top:calc(env(safe-area-inset-top,0px) + 92px);display:flex;flex-direction:column;gap:8px;max-height:calc(100vh - 120px);overflow-y:auto}
+.fleet-h{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 4px 8px;color:var(--muted);font-size:13px;text-transform:uppercase;letter-spacing:.08em;font-weight:600}
+.fv{display:flex;align-items:center;gap:14px;width:100%;min-width:0;text-align:left;background:transparent;border:1px solid transparent;border-radius:16px;padding:16px 16px;cursor:pointer;color:var(--fg)}
+.fv:hover{background:var(--surface)}
+.fv.on{background:var(--surface);border-color:var(--line);box-shadow:inset 3px 0 0 var(--accent)}
+.fv .tile{width:48px;height:48px;border-radius:13px;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;flex:none}
+.fv .tile .ic{width:26px;height:26px}
+.fv .tx{min-width:0;flex:1}
+.fv b{display:block;font-size:18px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fv small{display:block;color:var(--muted);font-size:14px;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fv .dot{width:9px;height:9px;border-radius:50%;flex:none}
+.fv .dot.bad{background:var(--bad)}.fv .dot.warn{background:var(--warn)}
+.fleet-empty{margin:0;padding:4px;color:var(--faint);font-size:14px}
+.fv:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (max-width:760px){
+  .layout{grid-template-columns:minmax(0,1fr);gap:18px;padding-block:18px 56px}
+  .fleet{position:static;max-height:none;overflow:visible}
+}
+button,input,select,textarea{font:inherit;color:inherit}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:42px;padding:0 18px;border-radius:12px;border:1px solid var(--line);background:transparent;color:var(--fg);font-weight:600;cursor:pointer;white-space:nowrap}
+.btn:hover{background:var(--surface-2)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
+.btn.primary:hover{filter:brightness(1.07)}
+.btn.danger{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 40%,var(--line))}
+a.btn{text-decoration:none}
+.tasks{display:flex;flex-direction:column;gap:12px}
+.task{border:1px solid var(--line);background:var(--field);border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:12px}
+.task-h{display:flex;align-items:center;gap:12px;font-weight:600;cursor:pointer}
+.task input[type=checkbox]{width:22px;height:22px;min-height:0;padding:0;flex:none;accent-color:var(--accent);cursor:pointer}
+.task-body{display:flex;flex-direction:column;gap:10px}
+.tl{margin:6px 0 0;padding-left:18px;color:var(--muted);font-size:14px}
+.tl li{overflow-wrap:anywhere}
+.recs{border:1px solid var(--line);border-radius:14px;background:var(--field)}
+.recs summary{list-style:none;cursor:pointer;padding:13px 16px;display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:600;border-radius:14px}
+.recs summary::-webkit-details-marker{display:none}
+.recs summary::after{content:"";width:8px;height:8px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg);margin:-4px 4px 0 0;flex:none}
+.recs[open] summary{border-bottom:1px solid var(--line);border-radius:14px 14px 0 0}
+.recs[open] summary::after{transform:rotate(-135deg);margin:4px 4px 0 0}
+.recs .list{padding:16px}
+.recs summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.sumbox{display:flex;flex-direction:column;gap:2px;padding:8px 18px;border:1px solid var(--line);background:var(--surface);border-radius:14px}
+.sumbox .k{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.07em}
+.sumbox b{font-size:22px;line-height:1.2;font-variant-numeric:tabular-nums;white-space:nowrap}
+.btn.sm{min-height:34px;padding:0 12px;font-size:13px;border-radius:10px}
+.btn.ghost{border-color:transparent;color:var(--muted)}
+.btn:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,.card-btn:focus-visible,.brand:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.back{align-self:flex-start;display:inline-flex;align-items:center;gap:8px;background:none;border:0;color:var(--muted);cursor:pointer;padding:6px 0;font-size:15px}
+.back:hover{color:var(--fg)}
+h1{font-size:28px;line-height:1.2;margin:0;font-weight:700;text-wrap:balance}
+h2{font-size:18px;margin:0;font-weight:700}
+.sub{color:var(--muted);margin:0}
+.banner{border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:10px 14px;color:var(--muted);font-size:14px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:14px}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:22px 24px;display:flex;flex-direction:column;gap:6px}
+.stat .lab{display:flex;align-items:center;gap:8px;color:var(--muted)}
+.stat .lab .ic{color:var(--accent)}
+.stat .num{font-size:38px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
+.stat .note{font-size:13px;color:var(--bad)}
+.empty{border:2px dashed var(--line);border-radius:22px;padding:56px 24px;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center}
+.empty .ic{width:56px;height:56px;color:var(--faint);stroke-width:1.5;margin-bottom:10px}
+.empty h2{color:var(--muted);font-size:20px}
+.empty p{margin:0 0 12px;color:var(--faint);max-width:44ch}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:14px}
+.card-btn{display:flex;flex-direction:column;gap:14px;text-align:left;min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:20px;cursor:pointer}
+.card-btn:hover{border-color:color-mix(in srgb,var(--accent) 55%,var(--line))}
+.vh{display:flex;align-items:center;gap:12px;min-width:0}
+.vh .tile{width:42px;height:42px;border-radius:12px;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;flex:none}
+.vh .tile .ic{width:22px;height:22px}
+.vh b{display:block;font-size:17px;overflow-wrap:anywhere}
+.vh span{color:var(--muted);font-size:14px;overflow-wrap:anywhere}
+.meta{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.plate{font-weight:600;font-size:13px;letter-spacing:.06em;border:1px solid var(--line);background:var(--surface-2);padding:2px 10px;border-radius:8px;font-variant-numeric:tabular-nums}
+.km{color:var(--muted);font-size:14px;font-variant-numeric:tabular-nums}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;padding:3px 10px;border-radius:999px;white-space:nowrap}
+.chip.ok{background:var(--ok-soft);color:var(--ok)}
+.chip.warn{background:var(--warn-soft);color:var(--warn)}
+.chip.bad{background:var(--bad-soft);color:var(--bad)}
+.chip.mute{background:var(--surface-2);color:var(--muted)}
+form.vform{display:flex;flex-direction:column;gap:18px}
+.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:18px 20px}
+.f{display:flex;flex-direction:column;gap:7px;min-width:0}
+.f label{font-weight:600;font-size:14px}
+input,select,textarea{width:100%;min-height:46px;padding:10px 14px;border-radius:12px;border:1px solid var(--line);background:var(--field)}
+textarea{min-height:84px;resize:vertical}
+input::placeholder,textarea::placeholder{color:var(--faint)}
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:6px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:20px 22px;display:flex;flex-direction:column;gap:16px;min-width:0}
+.panel-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.specs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,170px),1fr));gap:14px 20px;margin:0}
+.specs div{min-width:0}
+.specs dt{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.07em}
+.specs dd{margin:2px 0 0;font-weight:500;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.specs dd.none{color:var(--faint)}
+.inline{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}
+.inline .f{flex:1 1 180px}
+details.add{border:1px dashed var(--line);border-radius:14px;padding:0}
+details.add summary{list-style:none;cursor:pointer;padding:12px 16px;display:flex;align-items:center;gap:8px;font-weight:600;color:var(--accent);border-radius:14px}
+details.add summary::-webkit-details-marker{display:none}
+details.add[open] summary{border-bottom:1px dashed var(--line);border-radius:14px 14px 0 0}
+details.add form{padding:16px}
+.list{display:flex;flex-direction:column;margin:0;padding:0;list-style:none}
+.row{display:flex;gap:14px;align-items:flex-start;justify-content:space-between;padding:14px 0;border-top:1px solid var(--line);min-width:0}
+.row:first-child{border-top:0;padding-top:0}
+.row .main{min-width:0;display:flex;flex-direction:column;gap:3px}
+.row .t{font-weight:600;overflow-wrap:anywhere}
+.row .d{color:var(--muted);font-size:14px;overflow-wrap:anywhere}
+.row .side{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.row.done .t{text-decoration:line-through;color:var(--muted)}
+.price{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.confirm{display:flex;gap:10px;flex-wrap:wrap;align-items:center;color:var(--muted);font-size:14px}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:12px;font-weight:600;font-size:14px;z-index:20;max-width:calc(100% - 32px)}
+@media (max-width:520px){h1{font-size:24px}.bar .btn .lbl{display:none}.bar .btn{padding:0 14px}}
+@media (prefers-reduced-motion:no-preference){.card-btn,.btn{transition:border-color .15s,background .15s,filter .15s}}
+
+/* standalone page basics */
+html,body{margin:0}
+:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);-webkit-text-size-adjust:100%}
+[hidden]{display:none!important}
+img{max-width:100%}
+.bar-r{display:flex;gap:8px;align-items:center}
+.scanv{display:block;width:min(100%,420px);aspect-ratio:1;object-fit:cover;border-radius:14px;background:#000}
+.qrimg{display:block;width:min(100%,380px);height:auto;image-rendering:pixelated;background:#fff;border-radius:12px}
+.qrbox{display:flex;flex-direction:column;gap:12px;align-items:flex-start}
+@media (max-width:760px){.layout.sub .fleet{display:none}}
+</style>
+</head>
+<body>
+<header class="bar"><div class="wrap">
+  <button class="brand" id="home" type="button"></button>
+  <div class="bar-r"><button class="btn" id="xfer" type="button"></button><button class="btn primary" id="add" type="button"></button></div>
+</div></header>
+<div class="wrap layout"><nav class="fleet" id="fleet" aria-label="Zoznam vozidiel"></nav><main id="main"></main></div>
+<div id="toast" role="status" hidden></div>
+<script src="qrcode.js"></script>
+<script src="jsqr.js"></script>
+<script>
+(function(){
+"use strict";
+var P={
+car:'<path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><path d="M9 17h6"/><circle cx="17" cy="17" r="2"/>',
+plus:'<path d="M5 12h14M12 5v14"/>',
+alert:'<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4M12 17h.01"/>',
+back:'<path d="m12 19-7-7 7-7M19 12H5"/>',
+save:'<path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7M7 3v4a1 1 0 0 0 1 1h7"/>',
+wrench:'<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94z"/>',
+check:'<path d="M20 6 9 17l-5-5"/>',
+trash:'<path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
+cal:'<path d="M8 2v4M16 2v4M3 10h18"/><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M12 14v4M10 16h4"/>',
+swap:'<path d="M7 7h13l-4-4M17 17H4l4 4"/>',
+download:'<path d="M12 3v12m0 0 4-4m-4 4-4-4M4 21h16"/>',
+upload:'<path d="M12 15V3m0 0L8 7m4-4 4 4M4 21h16"/>',
+scan:'<path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 12h10"/>',
+pencil:'<path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5z"/>'
+};
+function icon(n){var s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('viewBox','0 0 24 24');s.setAttribute('class','ic');s.setAttribute('aria-hidden','true');s.innerHTML=P[n];return s}
+function el(tag,props){
+  var e=document.createElement(tag),k,v,i,c;
+  props=props||{};
+  for(k in props){v=props[k];if(v==null||v===false)continue;
+    if(k==='class')e.className=v;
+    else if(k.indexOf('on')===0)e.addEventListener(k.slice(2),v);
+    else if(k==='value')e.value=v;
+    else e.setAttribute(k,v===true?'':v);}
+  for(i=2;i<arguments.length;i++){c=arguments[i];if(c==null||c===false)continue;e.append(c.nodeType?c:document.createTextNode(String(c)))}
+  return e;
+}
+var $=function(s){return document.querySelector(s)};
+var pad=function(n){return String(n).padStart(2,'0')};
+function todayISO(){var d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
+function fmtDate(i){return i?new Date(i+'T00:00:00').toLocaleDateString('sk-SK'):''}
+function fmtKm(n){return Number(n).toLocaleString('sk-SK')+' km'}
+function fmtEur(n){return Number(n).toLocaleString('sk-SK',{style:'currency',currency:'EUR'})}
+function plural(n,a,b,c){return n===1?a:(n>=2&&n<=4?b:c)}
+function uid8(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
+function num(v){if(v==null||String(v).trim()==='')return null;var n=Number(String(v).replace(',','.'));return isFinite(n)?n:null}
+
+/* ---------- state ---------- */
+var vehicles=[],view={name:'list'},loaded=true,slow=false,persistent=true,dirty=false,toastT=0;
+
+function toast(m){var t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(function(){t.hidden=true},3500)}
+function find(id){for(var i=0;i<vehicles.length;i++)if(vehicles[i].id===id)return vehicles[i];return null}
+var KEY='servisna-knizka-v1';
+function saveAll(){try{localStorage.setItem(KEY,JSON.stringify(vehicles));return true}catch(e){toast('Uloženie zlyhalo. Úložisko je pravdepodobne plné.');return false}}
+function loadAll(){try{var t=localStorage.getItem(KEY),a=t?JSON.parse(t):[];return Array.isArray(a)?a:[]}catch(e){return []}}
+function persist(){saveAll()}
+function putVehicle(v){
+  var i=vehicles.findIndex(function(x){return x.id===v.id});
+  if(i<0)vehicles.push(v);else vehicles[i]=v;
+  persist(v);
+}
+/* current mileage = highest of first entry and all service records (legacy value kept when there is no data) */
+function calcKm(v){
+  var m=null,n=v.firstKm;
+  if(n!=null)m=n;
+  (v.records||[]).forEach(function(r){if(r.km!=null&&(m==null||r.km>m))m=r.km});
+  return m!=null?m:(v.odometer||0);
+}
+function mutate(id,fn){var v=find(id);if(!v)return;v=JSON.parse(JSON.stringify(v));fn(v);v.odometer=calcKm(v);putVehicle(v);render()}
+function removeVehicle(id){
+  vehicles=vehicles.filter(function(v){return v.id!==id});saveAll();
+}
+
+/* ---------- reminders ---------- */
+var RANK={ok:0,warn:1,bad:2};
+function remInfo(r,v){
+  var sev='ok',parts=[],today=new Date(todayISO()+'T00:00:00');
+  if(r.dueDate){
+    var days=Math.round((new Date(r.dueDate+'T00:00:00')-today)/864e5);
+    if(days<0){sev='bad';parts.push('po termíne o '+(-days)+' d')}
+    else if(days===0){sev='warn';parts.push('termín dnes')}
+    else if(days<=30){sev='warn';parts.push('o '+days+' d ('+fmtDate(r.dueDate)+')')}
+    else parts.push(fmtDate(r.dueDate));
+  }
+  if(r.dueKm!=null){
+    var left=r.dueKm-(v.odometer||0),s2='ok';
+    if(left<0){s2='bad';parts.push('o '+fmtKm(-left)+' viac')}
+    else if(left<=1000){s2='warn';parts.push('zostáva '+fmtKm(left))}
+    else parts.push('pri '+fmtKm(r.dueKm));
+    if(RANK[s2]>RANK[sev])sev=s2;
+  }
+  return {sev:sev,text:parts.join(' · ')};
+}
+function gcalUrl(r,v){
+  var d=new Date(r.dueDate+'T00:00:00Z'),e=new Date(d.getTime()+864e5);
+  var f=function(x){return x.getUTCFullYear()+pad(x.getUTCMonth()+1)+pad(x.getUTCDate())};
+  var det=v.name+(v.plate?' ('+v.plate+')':'')+(r.dueKm!=null?'\nAlebo pri nájazde '+fmtKm(r.dueKm):'')+'\nServisná knižka';
+  return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text='+encodeURIComponent(r.title+' – '+v.name)+'&dates='+f(d)+'/'+f(e)+'&details='+encodeURIComponent(det);
+}
+function activeRems(v){return (v.reminders||[]).filter(function(r){return !r.done})}
+function overdueCount(v){return activeRems(v).filter(function(r){return remInfo(r,v).sev==='bad'}).length}
+
+/* ---------- navigation ---------- */
+function go(name,extra){stopScan();view=Object.assign({name:name},extra||{});render();window.scrollTo(0,0)}
+function inField(){var a=document.activeElement;return a&&$('#main').contains(a)&&/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)}
+function softRender(){if(view.name==='form'||inField()){dirty=true;return}render()}
+
+/* ---------- views ---------- */
+function stat(ic,label,value,note){
+  return el('div',{class:'stat'},el('div',{class:'lab'},icon(ic),label),el('div',{class:'num'},value),note?el('div',{class:'note'},note):null);
+}
+function listView(){
+  var box=el('div',{style:'display:contents'});
+  if(!loaded){
+    box.append(el('div',{class:'empty'},icon('car'),el('h2',null,slow?'Údaje sa nepodarilo načítať':'Načítavam vozidlá…'),el('p',null,slow?'Skontrolujte pripojenie. Zoznam sa doplní hneď, ako sa úložisko ozve.':'Chvíľu strpenia.')));
+  }else if(!vehicles.length){
+    box.append(el('div',{class:'empty'},icon('car'),el('h2',null,'Zatiaľ nemáte žiadne vozidlo'),el('p',null,'Pridajte svoje prvé vozidlo a začnite sledovať servisné záznamy.')));
+  }
+  return box;
+}
+
+var FIELDS=[
+ ['name','Názov','napr. Rodinné auto',{req:1}],
+ ['brand','Značka','napr. Škoda',{req:1}],
+ ['model','Model','napr. Octavia',{req:1}],
+ ['type','Druh vozidla','napr. Osobné, SUV, dodávka',{list:['Osobné','SUV','Kombi','Dodávka','Motocykel','Nákladné']}],
+ ['year','Rok výroby','napr. 2019',{num:1,min:1900}],
+ ['vin','VIN','Identifikačné číslo vozidla',{max:17}],
+ ['plate','ŠPZ','napr. KE123AB',{}],
+ ['color','Farba','napr. Sivá metalíza',{}],
+ ['engineCode','Kód motora','napr. CAYC',{}],
+ ['displacement','Objem motora (cm³)','napr. 1968',{num:1}],
+ ['power','Výkon (kW)','napr. 110',{num:1}],
+ ['fuel','Druh paliva','napr. Benzín, nafta, LPG, CNG',{list:['Benzín','Nafta','LPG','CNG','Hybrid','Elektro']}],
+ ['gearbox','Prevodovka','napr. Manuálna, automatická, CVT',{list:['Manuálna','Automatická','CVT','DSG']}],
+ ['firstKm','Prvý zápis KM','napr. 45000',{num:1}]
+];
+function formView(){
+  var cur=view.id?find(view.id):null;
+  var box=el('div',{style:'display:contents'});
+  box.append(el('button',{class:'back',type:'button',onclick:function(){go(cur?'detail':'list',cur?{id:cur.id}:null)}},icon('back'),cur?'Späť na vozidlo':'Späť na prehľad'));
+  box.append(el('h1',null,cur?'Upraviť vozidlo':'Pridať nové vozidlo'));
+  var form=el('form',{class:'vform',novalidate:true}),fs=el('div',{class:'fields'});
+  var thisYear=new Date().getFullYear();
+  FIELDS.forEach(function(f){
+    var key=f[0],o=f[3],val=cur?cur[key]:(key==='year'?thisYear:(o.def!=null?o.def:''));
+    if(val==null)val='';
+    var id='f-'+key;
+    var inp=el('input',{id:id,name:key,type:o.num?'number':'text',inputmode:o.num?'numeric':null,min:o.num?(o.min!=null?o.min:0):null,max:key==='year'?thisYear+1:null,maxlength:o.max||null,placeholder:f[2],value:val,list:o.list?'dl-'+key:null,autocomplete:'off',required:o.req?true:null,'aria-required':o.req?'true':null});
+    var wrap=el('div',{class:'f'},el('label',{for:id},f[1]),inp);
+    if(o.list)wrap.append(el.apply(null,['datalist',{id:'dl-'+key}].concat(o.list.map(function(x){return el('option',{value:x})}))));
+    fs.append(wrap);
+  });
+  form.append(fs);
+  var err=el('div',{class:'banner',role:'alert',hidden:true,style:'color:var(--bad)'});
+  form.append(err);
+  form.append(el('div',{class:'actions'},
+    el('button',{class:'btn primary',type:'submit'},icon('save'),cur?'Uložiť zmeny':'Uložiť vozidlo'),
+    el('button',{class:'btn',type:'button',onclick:function(){go(cur?'detail':'list',cur?{id:cur.id}:null)}},'Zrušiť')));
+  form.addEventListener('submit',function(ev){
+    ev.preventDefault();
+    var fd=new FormData(form),d={},miss=[];
+    FIELDS.forEach(function(f){var k=f[0],raw=String(fd.get(k)||'').trim();
+      if(f[3].num)d[k]=num(raw);else d[k]=raw;
+      if(f[3].req&&!raw)miss.push(f[1]);});
+    if(miss.length){err.hidden=false;err.textContent='Vyplňte: '+miss.join(', ')+'.';return}
+    d.vin=d.vin.toUpperCase();d.plate=d.plate.toUpperCase().replace(/\s+/g,'');
+    var v=cur?JSON.parse(JSON.stringify(cur)):{id:uid8(),createdAt:Date.now(),records:[],reminders:[]};
+    Object.assign(v,d);v.odometer=calcKm(v);
+    putVehicle(v);toast(cur?'Zmeny sú uložené':'Vozidlo je uložené');go('detail',{id:v.id});
+  });
+  box.append(form);
+  return box;
+}
+
+function field(id,label,props,wide){
+  return el('div',{class:'f',style:wide?'grid-column:1/-1':null},el('label',{for:id},label),el(props.tag||'input',Object.assign({id:id},props)));
+}
+var TASKS=[{k:'oil',l:'Výmena oleja',spec:true},{k:'oilf',l:'Olejový filter'},{k:'airf',l:'Vzduchový filter'},{k:'fuelf',l:'Palivový filter'},{k:'cabf',l:'Kabínový filter'}];
+function taskBlock(){
+  var rows=[],wrap=el('div',{class:'tasks'},el('h2',null,'Vykonané úkony'));
+  TASKS.forEach(function(t){
+    var cb=el('input',{type:'checkbox',id:'t-'+t.k,checked:true});
+    var brand=el('input',{type:'text',id:'tb-'+t.k,placeholder:'Značka (napr. Bosch, Mann)',autocomplete:'off','aria-label':'Značka: '+t.l});
+    var spec=t.spec?el('input',{type:'text',id:'ts-'+t.k,placeholder:'Špecifikácia (napr. 5W-30 LL)',autocomplete:'off','aria-label':'Špecifikácia: '+t.l}):null;
+    var body=el('div',{class:'task-body'},brand,spec);
+    cb.addEventListener('change',function(){body.hidden=!cb.checked});
+    wrap.append(el('div',{class:'task'},el('label',{class:'task-h'},cb,t.l),body));
+    rows.push({t:t,cb:cb,brand:brand,spec:spec});
+  });
+  return {el:wrap,collect:function(){return rows.filter(function(r){return r.cb.checked}).map(function(r){return {key:r.t.k,label:r.t.l,brand:r.brand.value.trim(),spec:r.spec?r.spec.value.trim():''}})}};
+}
+function taskList(r){
+  if(!r.tasks||!r.tasks.length)return null;
+  var ul=el('ul',{class:'tl'});
+  r.tasks.forEach(function(t){ul.append(el('li',null,[t.label].concat([t.brand,t.spec].filter(Boolean).length?[[t.brand,t.spec].filter(Boolean).join(', ')]:[]).join(' – ')))});
+  return ul;
+}
+function recordForm(v){
+  var f=el('form',{class:'vform',novalidate:true});
+  f.append(el('div',{class:'fields'},
+    field('r-date','Dátum (prázdne = dnes)',{name:'date',type:'date'}),
+    field('r-km','Nájazd (km)',{name:'km',type:'number',min:0,inputmode:'numeric',placeholder:'aktuálne: '+(v.odometer||0)}),
+    field('r-cost','Cena (€)',{name:'cost',type:'number',min:0,step:'0.01',inputmode:'decimal',placeholder:'napr. 129,90'}),
+    field('r-service','Servis',{name:'service',type:'text',placeholder:'napr. Autoservis Novák',autocomplete:'off'}),
+    field('r-note','Popis práce',{name:'note',tag:'textarea',placeholder:'napr. Výmena oleja 5W-30 a olejového filtra'},true)));
+  var err=el('div',{class:'banner',role:'alert',hidden:true,style:'color:var(--bad)'});
+  var tb=taskBlock();
+  f.append(tb.el,err,el('div',{class:'actions'},el('button',{class:'btn primary',type:'submit'},icon('save'),'Uložiť záznam')));
+  f.addEventListener('submit',function(ev){
+    ev.preventDefault();var fd=new FormData(f),tasks=tb.collect();
+    var km=num(fd.get('km')),cost=num(fd.get('cost')),date=String(fd.get('date')||'')||todayISO();
+    mutate(v.id,function(x){
+      x.records=x.records||[];
+      x.records.push({id:uid8(),tasks:tasks,date:date,km:km,cost:cost,service:String(fd.get('service')||'').trim(),note:String(fd.get('note')||'').trim()});
+    });toast('Záznam je uložený');
+  });
+  return f;
+}
+function reminderForm(v){
+  var f=el('form',{class:'vform',novalidate:true});
+  f.append(el('div',{class:'fields'},
+    field('m-title','Čo pripomenúť',{name:'title',type:'text',placeholder:'napr. STK a emisná kontrola',autocomplete:'off'},true),
+    field('m-date','Najneskôr do dátumu',{name:'dueDate',type:'date'}),
+    field('m-km','Alebo pri nájazde (km)',{name:'dueKm',type:'number',min:0,inputmode:'numeric',placeholder:'napr. '+((v.odometer||0)+15000)})));
+  var err=el('div',{class:'banner',role:'alert',hidden:true,style:'color:var(--bad)'});
+  f.append(err,el('div',{class:'actions'},el('button',{class:'btn primary',type:'submit'},icon('plus'),'Pridať pripomienku')));
+  f.addEventListener('submit',function(ev){
+    ev.preventDefault();var fd=new FormData(f),title=String(fd.get('title')||'').trim(),date=String(fd.get('dueDate')||''),km=num(fd.get('dueKm'));
+    if(!title){err.hidden=false;err.textContent='Zadajte, čo chcete pripomenúť.';return}
+    if(!date&&km==null){err.hidden=false;err.textContent='Zadajte dátum alebo nájazd.';return}
+    mutate(v.id,function(x){x.reminders=x.reminders||[];x.reminders.push({id:uid8(),title:title,dueDate:date||null,dueKm:km,done:false})});
+    toast('Pripomienka je pridaná');
+  });
+  return f;
+}
+
+function detailView(v){
+  var box=el('div',{style:'display:contents'});
+  box.append(el('button',{class:'back',type:'button',onclick:function(){go('list')}},icon('back'),'Späť na prehľad'));
+  box.append(el('div',{class:'panel-head'},
+    el('div',null,el('h1',null,v.name),el('p',{class:'sub'},[v.brand,v.model,v.year].filter(Boolean).join(' · '))),
+    el('button',{class:'btn',type:'button',onclick:function(){go('form',{id:v.id})}},icon('pencil'),'Upraviť')));
+
+  /* parameters */
+  var SP=[['Názov','name'],['Značka','brand'],['Model','model'],['Druh vozidla','type'],['Rok výroby','year'],['VIN','vin'],['ŠPZ','plate'],['Farba','color'],['Kód motora','engineCode'],
+    ['Objem motora',function(){return v.displacement!=null?v.displacement+' cm³':''}],['Výkon',function(){return v.power!=null?v.power+' kW':''}],['Druh paliva','fuel'],['Prevodovka','gearbox'],
+    ['Prvý zápis KM',function(){return v.firstKm!=null?fmtKm(v.firstKm):''}],
+    ['Aktuálny nájazd (automaticky)',function(){return fmtKm(v.odometer||0)}],
+    ['Súhrn ceny za servis (€)',function(){return fmtEur((v.records||[]).reduce(function(a,r){return a+(r.cost||0)},0))}]];
+  var dl=el('dl',{class:'specs'});
+  SP.forEach(function(sp){var val=typeof sp[1]==='function'?sp[1]():v[sp[1]];
+    dl.append(el('div',null,el('dt',null,sp[0]),el('dd',val?null:{class:'none'},val||'—')))});
+  box.append(el('section',{class:'panel'},el('h2',null,'Parametre vozidla'),dl));
+
+  /* reminders */
+  var rems=(v.reminders||[]).slice().sort(function(a,b){
+    if(!!a.done!==!!b.done)return a.done?1:-1;
+    return RANK[remInfo(b,v).sev]-RANK[remInfo(a,v).sev];});
+  var rl=el('ul',{class:'list'});
+  rems.forEach(function(r){
+    var info=remInfo(r,v);
+    rl.append(el('li',{class:'row'+(r.done?' done':'')},
+      el('div',{class:'main'},el('span',{class:'t'},r.title),el('span',{class:'d'},r.done?'Splnené'+(r.doneAt?' '+fmtDate(r.doneAt):''):info.text)),
+      el('div',{class:'side'},
+        (!r.done&&r.dueDate)?el('a',{class:'btn sm',href:gcalUrl(r,v),target:'_blank',rel:'noopener'},icon('cal'),'Do kalendára'):null,
+        r.done?null:el('span',{class:'chip '+info.sev},info.sev==='bad'?'Po termíne':info.sev==='warn'?'Čoskoro':'V poriadku'),
+        el('button',{class:'btn sm',type:'button',onclick:function(){mutate(v.id,function(x){var t=x.reminders.find(function(q){return q.id===r.id});t.done=!t.done;t.doneAt=t.done?todayISO():null})}},icon('check'),r.done?'Obnoviť':'Splnené'),
+        el('button',{class:'btn sm ghost','aria-label':'Odstrániť pripomienku '+r.title,type:'button',onclick:function(){mutate(v.id,function(x){x.reminders=x.reminders.filter(function(q){return q.id!==r.id})})}},icon('trash')))));
+  });
+  box.append(el('section',{class:'panel'},
+    el('h2',null,'Pripomienky'),
+    rems.length?rl:el('p',{class:'sub'},'Žiadne pripomienky. Pridajte napríklad STK, výmenu oleja alebo prezutie.'),
+    el('details',{class:'add'},el('summary',null,icon('plus'),'Pridať pripomienku'),reminderForm(v))));
+
+  /* records */
+  var recs=(v.records||[]).slice().sort(function(a,b){return (b.date||'').localeCompare(a.date||'')||0});
+  var sum=recs.reduce(function(a,r){return a+(r.cost||0)},0);
+  var ul=el('ul',{class:'list'});
+  recs.forEach(function(r){
+    ul.append(el('li',{class:'row'},
+      el('div',{class:'main'},el('span',{class:'t'},[fmtDate(r.date),r.km!=null?fmtKm(r.km):''].filter(Boolean).join(' · ')||'Servisný záznam'),r.title?el('span',{class:'d'},r.title):null,r.service?el('span',{class:'d'},'Servis: '+r.service):null,r.note?el('span',{class:'d'},r.note):null,taskList(r)),
+      el('div',{class:'side'},r.cost!=null?el('span',{class:'price'},fmtEur(r.cost)):null,
+        el('button',{class:'btn sm ghost','aria-label':'Odstrániť záznam z '+fmtDate(r.date),type:'button',onclick:function(){mutate(v.id,function(x){x.records=x.records.filter(function(q){return q.id!==r.id})})}},icon('trash')))));
+  });
+  box.append(el('section',{class:'panel'},
+    el('div',{class:'panel-head'},el('h2',null,'Servisné záznamy'),recs.length?el('span',{class:'chip mute'},'Spolu '+fmtEur(sum)):null),
+    recs.length?el('details',{class:'recs',open:view.recsOpen?true:null,ontoggle:function(ev){view.recsOpen=ev.currentTarget.open}},el('summary',null,el('span',null,'Všetky zápisy ('+recs.length+')')),ul):null,
+    el('details',{class:'add'},el('summary',null,icon('wrench'),'Pridať servisný záznam'),recordForm(v))));
+
+
+  /* delete */
+  var del=el('div',{class:'confirm'});
+  if(view.confirmDel){
+    del.append('Naozaj odstrániť vozidlo aj so záznamami?',
+      el('button',{class:'btn danger sm',type:'button',onclick:function(){removeVehicle(v.id);toast('Vozidlo je odstránené');go('list')}},icon('trash'),'Áno, odstrániť'),
+      el('button',{class:'btn sm',type:'button',onclick:function(){view.confirmDel=false;render()}},'Ponechať'));
+  }else{
+    del.append(el('button',{class:'btn danger sm',type:'button',onclick:function(){view.confirmDel=true;render()}},icon('trash'),'Odstrániť vozidlo'));
+  }
+  box.append(del);
+  return box;
+}
+
+function renderFleet(){
+  var s=$('#fleet');s.replaceChildren();
+  s.append(el('div',{class:'fleet-h'},el('span',null,'Vozidlá'),el('span',{class:'chip mute'},vehicles.length)));
+  if(!vehicles.length){s.append(el('p',{class:'fleet-empty'},loaded?'Zatiaľ žiadne vozidlá.':'Načítavam…'));return}
+  vehicles.forEach(function(v){
+    var on=view.name==='detail'&&view.id===v.id,late=overdueCount(v),soon=activeRems(v).filter(function(r){return remInfo(r,v).sev==='warn'}).length;
+    s.append(el('button',{class:'fv'+(on?' on':''),type:'button','aria-current':on?'true':null,onclick:function(){go('detail',{id:v.id})}},
+      el('span',{class:'tile'},icon('car')),
+      el('span',{class:'tx'},el('b',null,v.name),el('small',null,[v.plate,[v.brand,v.model].filter(Boolean).join(' ')].filter(Boolean).join(' · '))),
+      late?el('span',{class:'dot bad',title:'Pripomienka po termíne'}):soon?el('span',{class:'dot warn',title:'Pripomienka čoskoro'}):null));
+  });
+}
+function render(){
+  dirty=false;
+  var m=$('#main');
+  if(view.name==='detail'&&!find(view.id))view={name:'list'};
+  m.replaceChildren();
+    renderFleet();
+  document.querySelector('.layout').classList.toggle('sub',view.name!=='list');
+  m.append(view.name==='form'?formView():view.name==='detail'?detailView(find(view.id)):view.name==='transfer'?transferView():listView());
+}
+
+
+/* ---------- transfer: backup, import, QR ---------- */
+var scan=null;
+function stopScan(){if(scan){scan.stop();scan=null}}
+function clone(o){return JSON.parse(JSON.stringify(o))}
+function b64ToBytes(s){var bin=atob(s),u=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return u}
+async function streamBytes(stream,bytes){
+  var w=stream.writable.getWriter();w.write(bytes);w.close();
+  return new Uint8Array(await new Response(stream.readable).arrayBuffer());
+}
+async function packVehicle(v){
+  var bytes=new TextEncoder().encode(JSON.stringify(v)),prefix='SK1:';
+  if(window.CompressionStream){bytes=await streamBytes(new CompressionStream('gzip'),bytes);prefix='SK1z:'}
+  var bin='';for(var i=0;i<bytes.length;i++)bin+=String.fromCharCode(bytes[i]);
+  return prefix+btoa(bin);
+}
+async function unpack(t){
+  if(t.indexOf('SK1z:')===0){
+    if(!window.DecompressionStream)throw new Error('nodecomp');
+    var raw=await streamBytes(new DecompressionStream('gzip'),b64ToBytes(t.slice(5)));
+    return JSON.parse(new TextDecoder().decode(raw));
+  }
+  if(t.indexOf('SK1:')===0)return JSON.parse(new TextDecoder().decode(b64ToBytes(t.slice(4))));
+  return JSON.parse(t);
+}
+function unionById(a,b){
+  var map={},order=[];
+  (a||[]).concat(b||[]).forEach(function(x){if(!x||typeof x!=='object')return;if(!x.id)x.id=uid8();if(!(x.id in map))order.push(x.id);map[x.id]=x});
+  return order.map(function(id){return map[id]});
+}
+function mergeIn(inc){
+  if(!inc||typeof inc!=='object'||Array.isArray(inc)||!(inc.name||inc.brand||inc.model))return null;
+  var id=String(inc.id||uid8()),cur=find(id),v;
+  if(!cur){
+    v=clone(inc);v.id=id;v.records=unionById(v.records,[]);v.reminders=unionById(v.reminders,[]);v.createdAt=v.createdAt||Date.now();
+    v.odometer=calcKm(v);vehicles.push(v);return {v:v,isNew:true};
+  }
+  v=clone(cur);
+  Object.keys(inc).forEach(function(k){if(k==='records'||k==='reminders'||k==='id'||k==='__proto__'||k==='constructor'||k==='prototype')return;v[k]=inc[k]});
+  v.records=unionById(cur.records,inc.records);v.reminders=unionById(cur.reminders,inc.reminders);v.odometer=calcKm(v);
+  vehicles[vehicles.findIndex(function(x){return x.id===id})]=v;
+  return {v:v,isNew:false};
+}
+async function importText(t){
+  t=String(t||'').trim();
+  try{
+    var obj=await unpack(t),list=Array.isArray(obj)?obj:(obj&&obj.vehicles?obj.vehicles:[obj]),added=0,upd=0,last=null;
+    list.forEach(function(inc){var r=mergeIn(inc);if(!r)return;last=r.v;if(r.isNew)added++;else upd++});
+    if(!last)throw new Error('empty');
+    saveAll();
+    toast('Načítané: '+added+' nových, '+upd+' aktualizovaných vozidiel');
+    go(list.length===1?'detail':'list',list.length===1?{id:last.id}:null);
+  }catch(e){toast('Údaje sa nepodarilo načítať. Skontrolujte, či ide o zálohu alebo QR kód zo Servisnej knižky.')}
+}
+function exportJSON(){
+  var blob=new Blob([JSON.stringify({app:'servisna-knizka',version:1,exported:new Date().toISOString(),vehicles:vehicles},null,1)],{type:'application/json'});
+  var url=URL.createObjectURL(blob),a=document.createElement('a');
+  a.href=url;a.download='servisna-knizka-'+todayISO()+'.json';document.body.append(a);a.click();a.remove();
+  setTimeout(function(){URL.revokeObjectURL(url)},3000);
+  toast('Záloha je stiahnutá');
+}
+function copyText(t){
+  try{navigator.clipboard.writeText(t).then(function(){toast('Údaje sú skopírované')},function(){toast('Kopírovanie nie je dostupné')})}
+  catch(e){toast('Kopírovanie nie je dostupné')}
+}
+function startScan(box){
+  stopScan();
+  var video=el('video',{class:'scanv',playsinline:true,autoplay:true});video.muted=true;
+  var msg=el('p',{class:'sub'},'Namierte fotoaparát na QR kód.');
+  box.replaceChildren(video,msg,el('button',{class:'btn',type:'button',onclick:function(){stopScan();box.replaceChildren()}},'Zrušiť skenovanie'));
+  var stream=null,raf=0,alive=true,cv=document.createElement('canvas'),cx=cv.getContext('2d',{willReadFrequently:true});
+  scan={stop:function(){alive=false;cancelAnimationFrame(raf);if(stream)stream.getTracks().forEach(function(t){t.stop()})}};
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||!window.jsQR){msg.textContent='Fotoaparát nie je dostupný. Použite import súboru alebo vloženie textu.';return}
+  navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false}).then(function(s){
+    if(!alive){s.getTracks().forEach(function(t){t.stop()});return}
+    stream=s;video.srcObject=s;video.play().catch(function(){});
+    (function tick(){
+      if(!alive)return;
+      if(video.readyState>=2&&video.videoWidth){
+        var k=Math.min(1,640/video.videoWidth);cv.width=Math.round(video.videoWidth*k);cv.height=Math.round(video.videoHeight*k);
+        cx.drawImage(video,0,0,cv.width,cv.height);
+        var d=cx.getImageData(0,0,cv.width,cv.height),r=window.jsQR(d.data,cv.width,cv.height,{inversionAttempts:'dontInvert'});
+        if(r&&r.data&&r.data.indexOf('SK1')===0){stopScan();importText(r.data);return}
+      }
+      raf=requestAnimationFrame(tick);
+    })();
+  }).catch(function(){msg.textContent='Prístup k fotoaparátu bol zamietnutý. Povoľte ho v nastaveniach prehliadača.'});
+}
+function qrCanvas(qr,cell,quiet){
+  var n=qr.getModuleCount(),size=(n+quiet*2)*cell,c=document.createElement('canvas'),x;
+  c.width=c.height=size;c.className='qrimg';x=c.getContext('2d');
+  x.fillStyle='#fff';x.fillRect(0,0,size,size);x.fillStyle='#000';
+  for(var r=0;r<n;r++)for(var k=0;k<n;k++)if(qr.isDark(r,k))x.fillRect((k+quiet)*cell,(r+quiet)*cell,cell,cell);
+  return c;
+}
+function fillQr(v,box){
+  box.replaceChildren(el('p',{class:'sub'},'Generujem QR kód…'));
+  packVehicle(v).then(function(str){
+    var cv;
+    try{var qr=qrcode(0,'L');qr.addData(str,'Byte');qr.make();cv=qrCanvas(qr,6,4)}
+    catch(e){box.replaceChildren(el('p',{class:'sub',style:'color:var(--bad)'},'Údajov je príliš veľa na jeden QR kód. Použite zálohu súborom alebo kópiu údajov.'),
+      el('button',{class:'btn sm',type:'button',onclick:function(){copyText(str)}},'Kopírovať údaje'));return}
+    cv.setAttribute('role','img');cv.setAttribute('aria-label','QR kód s údajmi vozidla '+v.name);
+    box.replaceChildren(cv,
+      el('p',{class:'sub'},'Obsahuje parametre vozidla a všetky servisné záznamy ('+(v.records||[]).length+'). Naskenujte ho v Servisnej knižke na druhom zariadení.'),
+      el('button',{class:'btn sm',type:'button',onclick:function(){copyText(str)}},'Kopírovať údaje textom'));
+  }).catch(function(){box.replaceChildren(el('p',{class:'sub',style:'color:var(--bad)'},'QR kód sa nepodarilo vytvoriť.'))});
+}
+function transferView(){
+  var box=el('div',{style:'display:contents'});
+  box.append(el('button',{class:'back',type:'button',onclick:function(){go('list')}},icon('back'),'Späť na prehľad'));
+  box.append(el('h1',null,'Prenos údajov'));
+
+  var sbox=el('div',{class:'qrbox',style:'padding:0'});
+  box.append(el('section',{class:'panel'},el('h2',null,'Načítať QR kódom'),
+    el('p',{class:'sub'},'Naskenujte QR kód vygenerovaný na inom zariadení. Záznamy sa pridajú k existujúcim, nič sa nemaže.'),
+    el('div',null,el('button',{class:'btn primary',type:'button',onclick:function(){startScan(sbox)}},icon('scan'),'Skenovať QR kód')),sbox));
+
+  var sel=el('select',{id:'qr-veh'});
+  vehicles.forEach(function(v){sel.append(el('option',{value:v.id},v.name+(v.plate?' ('+v.plate+')':'')))});
+  var qbox=el('div',{class:'qrbox',style:'padding:0'});
+  box.append(el('section',{class:'panel'},el('h2',null,'Vygenerovať QR kód'),
+    vehicles.length?el('div',{class:'inline'},el('div',{class:'f'},el('label',{for:'qr-veh'},'Vozidlo'),sel),
+      el('button',{class:'btn',type:'button',onclick:function(){var v=find(sel.value);if(v)fillQr(v,qbox)}},'Vygenerovať')):el('p',{class:'sub'},'Najprv pridajte vozidlo.'),qbox));
+
+  var fi=el('input',{id:'imp-file',type:'file',accept:'.json,application/json,text/plain'});
+  fi.addEventListener('change',function(){var f=fi.files&&fi.files[0];if(f)f.text().then(importText,function(){toast('Súbor sa nepodarilo prečítať')})});
+  var ta=el('textarea',{id:'imp-text',placeholder:'Sem vložte skopírované údaje (začínajú SK1…) alebo obsah zálohy.'});
+  box.append(el('section',{class:'panel'},el('h2',null,'Záloha a import'),
+    el('div',null,el('button',{class:'btn',type:'button',onclick:exportJSON},icon('download'),'Stiahnuť zálohu (JSON)')),
+    el('div',{class:'f'},el('label',{for:'imp-file'},'Načítať zo súboru zálohy'),fi),
+    el('div',{class:'f'},el('label',{for:'imp-text'},'Alebo vložiť text'),ta,
+      el('div',null,el('button',{class:'btn sm',type:'button',onclick:function(){importText(ta.value)}},icon('upload'),'Načítať text')))));
+  return box;
+}
+
+/* ---------- boot ---------- */
+var h=$('#home');h.append(icon('car'),'Servisná knižka');h.addEventListener('click',function(){go('list')});
+var x=$('#xfer');x.append(icon('swap'),el('span',{class:'lbl'},'Prenos'));x.addEventListener('click',function(){go('transfer')});
+var a=$('#add');a.append(icon('plus'),el('span',{class:'lbl'},'Pridať vozidlo'));a.addEventListener('click',function(){go('form')});
+vehicles=loadAll().sort(function(p,q){return (p.createdAt||0)-(q.createdAt||0)});
+render();
+try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
+if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('./sw.js').catch(function(){})})}
+})();
+</script>
+</body>
+</html>

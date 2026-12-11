@@ -1,0 +1,45 @@
+SERVISNÁ KNIŽKA - aplikácia pre telefón (PWA)
+=============================================
+
+Obsah priečinka (všetko musí ostať pokope):
+  index.html, qrcode.js, jsqr.js, manifest.webmanifest, sw.js, icon-192.png, icon-512.png
+
+1) NASADENIE (stačí raz, zadarmo)
+---------------------------------
+Aplikácia musí byť na webe cez HTTPS, inak ju telefón nenainštaluje a nepustí fotoaparát.
+
+Možnosť A - Netlify (najjednoduchšie)
+  1. Otvorte https://app.netlify.com/drop a prihláste sa (bezplatný účet).
+  2. Pretiahnite celý priečinok (alebo rozbalený ZIP) do okna.
+  3. Netlify vytvorí adresu typu https://nieco.netlify.app. Tú si uložte.
+  Bez prihlásenia sa stránka po hodine zmaže, preto účet založte.
+
+Možnosť B - GitHub Pages
+  1. Na github.com si vytvorte repozitár (napr. servisna-knizka) a nahrajte doň všetky súbory.
+  2. Settings > Pages > Branch: main, priečinok / (root) > Save.
+  3. Adresa bude https://VASE-MENO.github.io/servisna-knizka/
+
+2) INŠTALÁCIA NA SAMSUNG
+------------------------
+  1. Adresu otvorte v Chrome alebo Samsung Internet.
+  2. Menu (tri bodky) > "Inštalovať aplikáciu" / "Pridať stránku na" > "Plocha".
+  3. Ikona Servisnej knižky sa objaví na ploche. Funguje aj bez internetu.
+
+3) PRENOS ÚDAJOV PC <-> TELEFÓN
+-------------------------------
+  Na PC (artefakt v Claude alebo rovnaká adresa v prehliadači):
+    vozidlo > "Prenos do telefónu" > rozbaliť "Vygenerovať QR kód".
+  V telefóne:
+    ikona so šípkami (Prenos) > "Skenovať QR kód" > namierte na obrazovku PC.
+  Záznamy sa pridajú k existujúcim, nič sa nemaže. Ak vozidlo už v telefóne je,
+  doplnia sa nové záznamy a pripomienky a zmenia sa jeho parametre.
+
+  Obmedzenie: jeden QR kód unesie približne 2 900 znakov (v stlačenej podobe
+  desiatky záznamov). Ak je údajov viac, použite "Stiahnuť zálohu (JSON)" a v druhom
+  zariadení "Načítať zo súboru zálohy", alebo "Kopírovať údaje textom".
+
+4) DÔLEŽITÉ
+-----------
+  - Údaje sú uložené len v telefóne (v prehliadači). Ak vymažete údaje prehliadača
+    alebo odinštalujete aplikáciu, stratíte ich. Robte si zálohu (JSON).
+  - Po zmene súborov zvýšte VERSION v sw.js (napr. sk-v2), aby sa aktualizovala cache.
